@@ -50,10 +50,24 @@ main{display:grid;grid-template-columns:minmax(270px,27%) minmax(0,1fr);gap:14px
 .spectrum-group .chart-svg{width:100%;min-height:0;flex:none}
 @media(max-width:600px){.wetting-control{grid-column:1/-1}.wetting-control .control-top{display:flex}.wetting-control .control-top output{width:auto;margin:0}.wetting-switch button{font-size:12px}}
 .demo .panel-title{flex-wrap:wrap;height:auto;row-gap:4px}
+.header-actions{margin-left:auto;display:flex;gap:10px;flex:none}
+.header-actions .help{padding:0}
+.header-actions .help:hover{background:#ffffff24}
+#playback .stop-icon,#playback.playing .play-icon{display:none}
+#playback.playing .stop-icon{display:block}
 </style>
 </head>
 <body>
-<header><h1>ATR: Wetting in Nanopatterns</h1><span class="subtitle">Explore how wetting &amp; geometry shape the spectrum</span><button class="help" id="help" title="About this demo">i</button></header>
+<header><h1>ATR: Wetting in Nanopatterns</h1><span class="subtitle">Explore how wetting &amp; geometry shape the spectrum</span>
+<div class="header-actions">
+<button type="button" class="help" id="playback" title="Play demo" aria-label="Play demo">
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+    <path class="play-icon" d="M5 2 L16 9 L5 16 Z"/>
+    <rect class="stop-icon" x="3.5" y="3.5" width="11" height="11" rx="1"/>
+  </svg>
+</button>
+<button class="help" id="help" title="About this demo">i</button>
+</div></header>
 <main>
 <section class="panel controls" aria-label="Parameters">
 <div class="panel-title"><span class="title-icon">⚙</span> Parameters</div>
@@ -406,7 +420,7 @@ function setWettingMode(mode){
 $('filling-mode').addEventListener('click',()=>setWettingMode('filling'));
 $('area-mode').addEventListener('click',()=>setWettingMode('area'));
 let modeRequest=0;
-$('orientation-enabled').addEventListener('change',async()=>{
+async function updateOrientation(){
   const request=++modeRequest;
   const enabled=$('orientation-enabled').checked;
   if(enabled){
@@ -426,7 +440,57 @@ $('orientation-enabled').addEventListener('change',async()=>{
   $('orientation').disabled=!enabled;
   $('orientation-control').classList.toggle('is-disabled',!enabled);
   render();
+}
+$('orientation-enabled').addEventListener('change',updateOrientation);
+
+const playback=$('playback');
+const demoSliders=[$('air'),$('fs'),$('height')];
+let demoFrame=null;
+function setPlaybackButton(playing){
+  playback.classList.toggle('playing',playing);
+  playback.title=playing?'Stop demo':'Play demo';
+  playback.setAttribute('aria-label',playback.title);
+}
+function stopDemo(){
+  if(demoFrame===null) return;
+  cancelAnimationFrame(demoFrame);
+  demoFrame=null;
+  setPlaybackButton(false);
+}
+function startDemo(){
+  setWettingMode('filling');
+  for(const slider of demoSliders) slider.value=slider.max;
+  $('orientation-enabled').checked=false;
+  updateOrientation();
+  setPlaybackButton(true);
+
+  const sweepMs=3000, holdMs=350;
+  let index=0, descending=true, start=performance.now()+holdMs;
+  function advance(now){
+    const slider=demoSliders[index];
+    const progress=Math.min(1,Math.max(0,(now-start)/sweepMs));
+    const previous=slider.value;
+    // Range inputs round to the same steps used for manual adjustments.
+    slider.value=+slider.min+(slider.max-slider.min)*(descending?1-progress:progress);
+    if(slider.value!==previous) render();
+    if(progress===1){
+      if(!descending) index=(index+1)%demoSliders.length;
+      descending=!descending;
+      start=now+holdMs;
+    }
+    demoFrame=requestAnimationFrame(advance);
+  }
+  demoFrame=requestAnimationFrame(advance);
+}
+playback.addEventListener('click',()=>{
+  if(demoFrame===null) startDemo();
+  else stopDemo();
 });
+const controls=document.querySelector('.controls');
+controls.addEventListener('input',stopDemo,true);
+controls.addEventListener('click',event=>{
+  if(event.target.closest('button')) stopDemo();
+},true);
 const orientationHelp=document.createElement('p');
 document.querySelector('.modal p').prepend('With Trench orientation turned off: ');
 orientationHelp.textContent='Enable Trench orientation to use the supplied RCWA trench dataset. The azimuth runs from 0° (across the trenches) to 90° (along the trenches). Baseline-corrected spectra are interpolated across solid fraction, height, air-trapping ratio and orientation using all supplied grid points. In Filling depth mode, WPR is recalculated from the displayed spectrum. In Wetting area ratio mode, the spectrum and WPR are each weighted averages of the fully wetted and fully air-trapped endpoints. The alternative-state search uses the active mode’s WPR definition and the displayed spectrum’s OH-stretch peak. The cross-section and circular wetting map are schematics.';
