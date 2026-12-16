@@ -441,28 +441,38 @@ async function updateOrientation(){
   $('orientation-control').classList.toggle('is-disabled',!enabled);
   render();
 }
-$('orientation-enabled').addEventListener('change',updateOrientation);
+let orientationReady;
+$('orientation-enabled').addEventListener('change',()=>{
+  orientationReady=updateOrientation();
+});
 
 const playback=$('playback');
-const demoSliders=[$('air'),$('fs'),$('height')];
-let demoFrame=null;
+let demo=null;
 function setPlaybackButton(playing){
   playback.classList.toggle('playing',playing);
   playback.title=playing?'Stop demo':'Play demo';
   playback.setAttribute('aria-label',playback.title);
 }
 function stopDemo(){
-  if(demoFrame===null) return;
-  cancelAnimationFrame(demoFrame);
-  demoFrame=null;
+  if(!demo) return;
+  if(demo.frame!==null) cancelAnimationFrame(demo.frame);
+  demo=null;
   setPlaybackButton(false);
 }
-function startDemo(){
+async function startDemo(){
+  const session=demo={frame:null};
+  setPlaybackButton(true);
+  const withOrientation=$('orientation-enabled').checked;
+  if(withOrientation && !orientationActive){
+    await orientationReady;
+    if(demo!==session) return;
+    if(!orientationActive) return stopDemo();
+  }
+  const demoSliders=[$('air'),$('fs'),$('height')];
+  if(withOrientation) demoSliders.push($('orientation'));
   setWettingMode('filling');
   for(const slider of demoSliders) slider.value=slider.max;
-  $('orientation-enabled').checked=false;
-  updateOrientation();
-  setPlaybackButton(true);
+  render();
 
   const sweepMs=3000, holdMs=350;
   let index=0, descending=true, start=performance.now()+holdMs;
@@ -478,12 +488,12 @@ function startDemo(){
       descending=!descending;
       start=now+holdMs;
     }
-    demoFrame=requestAnimationFrame(advance);
+    session.frame=requestAnimationFrame(advance);
   }
-  demoFrame=requestAnimationFrame(advance);
+  session.frame=requestAnimationFrame(advance);
 }
 playback.addEventListener('click',()=>{
-  if(demoFrame===null) startDemo();
+  if(!demo) startDemo();
   else stopDemo();
 });
 const controls=document.querySelector('.controls');
