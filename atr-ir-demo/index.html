@@ -49,6 +49,7 @@ main{display:grid;grid-template-columns:minmax(270px,27%) minmax(0,1fr);gap:14px
 .spectrum-group .wpr-formula{width:100%;padding:0 4px 6px}
 .spectrum-group .chart-svg{width:100%;min-height:0;flex:none}
 @media(max-width:600px){.wetting-control{grid-column:1/-1}.wetting-control .control-top{display:flex}.wetting-control .control-top output{width:auto;margin:0}.wetting-switch button{font-size:12px}}
+.demo .panel-title{flex-wrap:wrap;height:auto;row-gap:4px}
 </style>
 </head>
 <body>
@@ -66,10 +67,10 @@ main{display:grid;grid-template-columns:minmax(270px,27%) minmax(0,1fr);gap:14px
 </div>
 <div class="bottom"><div class="wpr">WPR = <strong id="wpr-value">—</strong></div><button id="alternative" class="action">⤨ &nbsp;Same WPR? Show alternative</button><div id="alt-status" class="alt-status" role="status" aria-live="polite"></div></div>
 </div></section>
-<section class="panel demo" aria-label="ATR-IR spectrum"><div class="panel-title"><span class="title-icon">∿</span> ATR-IR Spectrum <span class="small">(baseline corrected)</span></div>
-<div class="figure-area"><div class="spectrum-group"><div class="wpr-formula">WPR=Peak-max (OH stretch) / Peak-max (OH bend)</div><svg id="spectrum" class="chart-svg" viewBox="0 90 1000 585" preserveAspectRatio="xMidYMin meet" aria-label="ATR-IR spectrum chart" role="img">
+<section class="panel demo" aria-label="Simulated ATR Spectrum"><div class="panel-title"><span class="title-icon">∿</span> <span>Simulated ATR Spectrum</span> <span class="small">(baseline corrected)</span></div>
+<div class="figure-area"><div class="spectrum-group"><div class="wpr-formula">WPR=Peak-max (OH stretch) / Peak-max (OH bend)</div><svg id="spectrum" class="chart-svg" viewBox="0 90 1000 585" preserveAspectRatio="xMidYMin meet" aria-label="Simulated ATR spectrum chart" role="img">
 <defs><clipPath id="chart-clip"><rect x="95" y="110" width="855" height="480" /></clipPath></defs>
-<g id="plot-geometry"><rect id="stretch-band" x="144.33" y="165" width="328.85" height="425" rx="12" fill="#fff0f1"/><rect id="bend-band" x="818.08" y="165" width="98.65" height="425" rx="12" fill="#edf0ff"/>
+<g id="plot-geometry"><rect id="stretch-band" x="144.33" y="110" width="328.85" height="480" rx="12" fill="#fff0f1"/><rect id="bend-band" x="818.08" y="110" width="98.65" height="480" rx="12" fill="#edf0ff"/>
 <g clip-path="url(#chart-clip)"><path id="spectrum-line" d="" fill="none" stroke="#e2232b" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></g>
 <path d="M95 110 V590 H950" fill="none" stroke="#171717" stroke-width="2.7"/>
 </g><g id="x-ticks"></g>
@@ -95,7 +96,7 @@ const wettingValues={filling:60,area:60};
 let alternativeSearching=false;
 const FS=DATA.fsValues;
 const HS=DATA.hValues;
-const Y_MIN=-0.05, Y_MAX=0.25;
+const Y_MIN=-0.025, Y_MAX=0.25;
 
 function findBracket(arr, v){
   if(v<=arr[0]) return [0,0,0];
@@ -458,7 +459,21 @@ function fitSpectrum(){
   // Match the HTML caption in screen pixels even when the SVG scales.
   const captionSize=parseFloat(getComputedStyle(document.querySelector('.demo .small')).fontSize);
   svg.style.fontSize=captionSize/svg.getScreenCTM().a+'px';
-  for(const id of ['stretch-label','bend-label']) $(id).setAttribute('y',155-extra*425/480);
+  const labelY=110-extra+1.35*captionSize/svg.getScreenCTM().a;
+  for(const id of ['stretch-label','bend-label']) $(id).setAttribute('y',labelY);
+  // Wrap the narrower band label before reducing its font size.
+  const bend=$('bend-label'), available=$('bend-band').width.baseVal.value*0.92;
+  bend.style.fontSize='';
+  bend.textContent='OH bend';
+  if(bend.getComputedTextLength()>available){
+    const line=document.createElementNS(svg.namespaceURI,'tspan');
+    line.setAttribute('x',bend.getAttribute('x'));
+    line.setAttribute('dy','1.1em');
+    line.textContent='bend';
+    bend.replaceChildren('OH ',line);
+    const width=bend.getBBox().width;
+    if(width>available) bend.style.fontSize=available/width+'em';
+  }
   const center=370-extra/2;
   const label=svg.querySelector('.label-y');
   label.setAttribute('y',center);
